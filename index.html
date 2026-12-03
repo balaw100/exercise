@@ -317,25 +317,6 @@
     line-height: 1.4;
   }
 
-  .info-btn {
-    background: none;
-    border: 1px solid #3a3838;
-    color: var(--gold);
-    border-radius: 50%;
-    width: 38px;
-    height: 38px;
-    min-width: 38px;
-    font-size: 1.1rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: all 0.2s;
-    margin-top: 2px;
-  }
-
-  .info-btn:hover { background: var(--gold); color: var(--bg); border-color: var(--gold); }
-
   .stretch-header {
     margin: 28px 0 16px;
     padding-top: 20px;
@@ -358,59 +339,6 @@
     align-items: flex-start;
     gap: 12px;
   }
-
-  #modal-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0,0,0,0.75);
-    z-index: 100;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-  }
-
-  #modal-overlay.open { display: flex; }
-
-#modal-box {
-    background: var(--bg2);
-    border: 1px solid var(--gold);
-    border-radius: var(--radius);
-    padding: 28px 24px;
-    max-width: 500px;
-    width: 100%;
-    position: relative;
-    max-height: 80vh;
-    overflow-y: auto;
-}
-
-  #modal-title {
-    font-family: 'Playfair Display', serif;
-    font-size: 1.5rem;
-    color: var(--gold);
-    margin-bottom: 14px;
-  }
-
-  #modal-body {
-    font-size: 1.2rem;
-    color: var(--text);
-    line-height: 1.65;
-    font-weight: 300;
-  }
-
-  #modal-close {
-    position: absolute;
-    top: 14px;
-    right: 16px;
-    background: none;
-    border: none;
-    color: var(--text-dim);
-    font-size: 1.3rem;
-    cursor: pointer;
-    line-height: 1;
-  }
-
-  #modal-close:hover { color: var(--text); }
 
   .nav-row {
     display: flex;
@@ -610,14 +538,6 @@
       <button class="tab-btn" id="tab-history-btn" onclick="switchTab('history')">History</button>
     </div>
     <div id="tab-workout-content">
-      <button class="day-btn" onclick="startDay('Long')">
-        Long Day
-        <span class="sub">5 circuits · ~30 min</span>
-      </button>
-      <button class="day-btn" onclick="startDay('Short')">
-        Short Day
-        <span class="sub">3 circuits · ~15 min</span>
-      </button>
       <button class="day-btn" id="btn-day-short1" onclick="startDay('Short Day 1')">
         Short Day 1
         <span class="sub">4 circuits · ~15 min</span>
@@ -653,14 +573,6 @@
 
 </div>
 
-<div id="modal-overlay" onclick="closeModal(event)">
-  <div id="modal-box">
-    <button id="modal-close" onclick="closeModal()">×</button>
-    <div id="modal-title"></div>
-    <div id="modal-body"></div>
-  </div>
-</div>
-
 <script>
 const SHEET_ID    = '13_fncUAXHUj_vNJh4ZQ3EamA0G4OitcVjMRCIQc3Wlw';
 const LOG_SHEET_ID = '1ZZKYdoCq6GZMKr49nCxtB6JnC3HoDu_qf7JeaaNmw4U';
@@ -668,8 +580,9 @@ const API_KEY     = 'AIzaSyAL-1ytYPq_BnQhEW8huck85Q05Xp5uIuc';
 const LOG_WEBHOOK = 'https://script.google.com/macros/s/AKfycbwmMCVz2IdzxTMvsSiT3DJNFOhrMoD5oM7_RtTfQPJWFwCMPB-ETdXqj1b8nXpnF4EEb0XJ/exec';
 
 // Recognized values in the sheet's "Day" column. Add here if you add another day type.
-const DAY_TYPES = ['Long', 'Short', 'Short Day 1', 'Short Day 2'];
-// Display labels used in headers/history/log — edit here, not scattered through the code.
+const DAY_TYPES = ['Short Day 1', 'Short Day 2'];
+// Display labels used in headers/history/log. Long and Short stay here only so
+// old entries in the history tab still show a readable name.
 const DAY_LABELS = {
   'Long': 'Long Day',
   'Short': 'Short Day',
@@ -677,7 +590,7 @@ const DAY_LABELS = {
   'Short Day 2': 'Short Day 2'
 };
 
-let allData = { definitions: {} };
+let allData = {};
 DAY_TYPES.forEach(d => allData[d] = []);
 
 let currentDay = '';
@@ -819,19 +732,14 @@ async function loadData() {
   }
 }
 
-// The "DAY 1 - LONG" / "DAY 2 - SHORT" style header rows in the sheet are purely
-// cosmetic for humans reading it — this parser doesn't need them. Every data row
-// carries its own Day value (col0), so we just bucket rows by that directly.
+// Every data row carries its own Day value (col0), so we just bucket rows by
+// that directly. Rows with any other value in col0 (headings, stray text) are skipped.
 function parseSheet(rows) {
   let currentCircuit = null;
-  let inDefinitions = false;
 
   for (const row of rows) {
     const [col0, col1, col2, col3, col4] = row.map(c => (c||'').trim());
     if (!col0 && !col1) continue;
-
-    if (col0 === 'DEFINITIONS') { inDefinitions = true; continue; }
-    if (inDefinitions) { if (col0) allData.definitions[col0] = col1; continue; }
 
     const day = col0;
     if (!DAY_TYPES.includes(day)) continue; // skips section-header rows and anything unrecognized
@@ -996,7 +904,6 @@ function renderStep() {
       ${step.rounds ? `<div class="rounds">${step.rounds}</div>` : ''}
     </div>`;
     for (const ex of step.exercises) {
-      const hasDef = !!allData.definitions[ex.name];
       const weight = extractWeight(ex.notes || '');
       const metaParts = [];
       if (ex.sets && ex.reps) metaParts.push(ex.sets + ' sets · ' + ex.reps);
@@ -1009,20 +916,17 @@ function renderStep() {
           <div class="exercise-name">${ex.name}</div>
           ${meta ? `<div class="exercise-meta">${meta}</div>` : ''}
         </div>
-        ${hasDef ? `<button class="info-btn" onclick="showDef('${ex.name.replace(/'/g,"\\'")}')">ℹ</button>` : ''}
       </div>`;
     }
   } else {
     html += `<div class="stretch-header"><h2>Stretches</h2></div>`;
     for (const ex of step.exercises) {
-      const hasDef = !!allData.definitions[ex.name];
       const dur = ex.reps || ex.sets || '';
       html += `<div class="stretch-card">
         <div class="exercise-info">
           <div class="exercise-name">${ex.name}</div>
           ${dur ? `<div class="exercise-meta">${dur}</div>` : ''}
         </div>
-        ${hasDef ? `<button class="info-btn" onclick="showDef('${ex.name.replace(/'/g,"\\'")}')">ℹ</button>` : ''}
       </div>`;
     }
   }
@@ -1106,20 +1010,6 @@ function showSelect() {
   document.getElementById('progress-text').textContent = '';
   switchTab('workout');
   show('screen-select');
-}
-
-function showDef(name) {
-  const def = allData.definitions[name];
-  if (!def) return;
-  document.getElementById('modal-title').textContent = name;
-document.getElementById('modal-body').innerHTML = def.replace(/\|\|/g, '<br><br>');
-  document.getElementById('modal-overlay').classList.add('open');
-}
-
-function closeModal(e) {
-  if (!e || e.target === document.getElementById('modal-overlay') || e.currentTarget.id === 'modal-close') {
-    document.getElementById('modal-overlay').classList.remove('open');
-  }
 }
 
 function show(id) { document.getElementById(id).style.display = 'block'; }
