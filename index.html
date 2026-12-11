@@ -872,6 +872,7 @@ function switchTab(tab) {
     historyContent.style.display = 'block';
     subtitle.textContent = 'Your workout history.';
     if (!historyLoaded) loadHistory();
+    document.querySelectorAll('.history-card.open').forEach(c => c.classList.remove('open'));
   }
 }
 
