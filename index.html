@@ -914,7 +914,7 @@ function renderHistory(rows) {
     for (let i = 3; i < headers.length; i++) {
       const name = headers[i] || '';
       const val = row[i] || '';
-      if (!name) continue;
+      if (!name || !val) continue;
       exHtml += `<div class="history-exercise-row">
         <span class="history-ex-name">${name}</span>
         <span class="history-ex-val">${val || '—'}</span>
